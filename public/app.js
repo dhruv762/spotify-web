@@ -1,0 +1,19 @@
+
+const $=id=>document.getElementById(id);
+const invite='https://discord.com/oauth2/authorize?client_id=1553058767359185017&permissions=1477887642693457&response_type=code&redirect_uri=https%3A%2F%2Fdiscord.gg%2FqpcgGghvh8&integration_type=0&scope=bot+identify+applications.commandsA%2F%2Fdiscord.gg%2FSpotifyIndia&integration_type=0&scope=guilds+bot';
+$('invite').href=invite;$('fallback').href=invite;
+let player,ready=false,current=null,queue=[],history=[],repeat=false,playing=false,drag=false;
+window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('video',{height:'360',width:'640',playerVars:{playsinline:1,origin:location.origin},events:{onReady:()=>{ready=true;player.setVolume(70)},onStateChange:e=>{playing=e.data===1;$('toggle').textContent=playing?'❚❚':'▶';if(e.data===0){if(repeat&&current)start(current,false);else next();}},onError:()=>{$('notice').textContent='This video cannot be played here. Choose another result.';}}});};
+function start(t,remember=true){if(!ready){$('notice').textContent='Player is loading. Try again shortly.';return;}if(current&&remember)history.push(current);current=t;$('trackTitle').textContent=t.title;$('artist').textContent=t.artist;$('art').src=t.thumb;$('art').hidden=!t.thumb;$('videoArea').hidden=false;player.loadVideoById(t.id);renderQueue();}
+function next(){if(queue.length)start(queue.shift());else{$('notice').textContent='Queue is empty.';}}
+function row(t,queued=false){const d=document.createElement('div');d.className='result';const im=document.createElement('img');im.src=t.thumb;im.alt='';const info=document.createElement('div');info.className='info';const title=document.createElement('strong');title.textContent=t.title;const artist=document.createElement('small');artist.textContent=t.artist;info.append(title,artist);const play=document.createElement('button');play.textContent='Play';play.onclick=()=>{if(queued){queue.splice(queue.indexOf(t),1);renderQueue();}start(t)};d.append(im,info,play);const add=document.createElement('button');add.className='ghost';add.textContent=queued?'Remove':'+ Queue';add.onclick=()=>{if(queued)queue.splice(queue.indexOf(t),1);else queue.push(t);renderQueue();$('notice').textContent=queued?'Removed from queue.':'Added to queue.'};d.append(add);return d;}
+function renderQueue(){$('queue').replaceChildren(...queue.map(t=>row(t,true)));if(!queue.length)$('queue').textContent='Queue is empty.';}
+$('search').onsubmit=async e=>{e.preventDefault();$('notice').textContent='Searching…';$('results').replaceChildren();try{const r=await fetch('/api/search?q='+encodeURIComponent($('query').value));const d=await r.json();if(!r.ok)throw Error(d.error||'Search failed');$('results').replaceChildren(...d.items.map(t=>row(t)));$('notice').textContent=d.items.length?'Select a track to play.':'No results found.';}catch(err){$('notice').textContent=err.message;}};
+$('queueBtn').onclick=()=>{$('queuePanel').hidden=!$('queuePanel').hidden;renderQueue()};
+$('toggle').onclick=()=>{if(!ready||!current)return;playing?player.pauseVideo():player.playVideo()};
+$('next').onclick=next;$('prev').onclick=()=>{if(!ready||!current)return;if(history.length){queue.unshift(current);start(history.pop(),false)}else player.seekTo(0,true)};
+$('repeat').onclick=()=>{repeat=!repeat;$('repeat').setAttribute('aria-pressed',String(repeat))};
+$('volume').oninput=e=>{if(ready)player.setVolume(+e.target.value)};
+$('progress').oninput=()=>{drag=true};$('progress').onchange=e=>{if(ready&&current)player.seekTo(+e.target.value,true);drag=false};
+function fmt(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+setInterval(()=>{if(!ready||!current)return;const dur=player.getDuration()||0,cur=player.getCurrentTime()||0;$('duration').textContent=fmt(dur);$('elapsed').textContent=fmt(cur);if(!drag){$('progress').max=dur||1;$('progress').value=cur;}},500);
